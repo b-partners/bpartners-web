@@ -1,5 +1,5 @@
 import { BPButton, BpFormField, PdfViewer } from '@/common/components';
-import { InvoicePaymentTypeEnum } from '@bpartners/typescript-client';
+import { InvoicePaymentTypeEnum, InvoiceStatus } from '@bpartners/typescript-client';
 import { RefreshOutlined as RefreshIcon, Save } from '@mui/icons-material';
 import { Box, Checkbox, FormControl, FormControlLabel, IconButton, Typography } from '@mui/material';
 import { debounce } from '@mui/material/utils';
@@ -87,6 +87,14 @@ const InvoiceForm = props => {
 
   const isCreditNote = !!form.watch('creditNote');
   const isPaymentTypeCash = isCreditNote || form.watch(PAYMENT_TYPE) === InvoicePaymentTypeEnum.CASH;
+  const canBeCreditNote = form.watch('status') === InvoiceStatus.CONFIRMED && (isCreditNote || form.watch(PAYMENT_TYPE) === InvoicePaymentTypeEnum.CASH);
+  const toggleCreditNote = () => {
+    if (!isCreditNote) {
+      form.setValue(PAYMENT_TYPE, InvoicePaymentTypeEnum.CASH);
+      form.setValue(PAYMENT_REGULATIONS, null);
+    }
+    form.setValue('creditNote', !isCreditNote);
+  };
   const togglePaymentType = () => {
     if (isCreditNote) {
       return;
@@ -239,6 +247,11 @@ const InvoiceForm = props => {
             <ProductSelection name={PRODUCT_NAME} form={form} />
           </InvoiceAccordion>
 
+          {canBeCreditNote && (
+            <FormControl sx={{ width: DEFAULT_TEXT_FIELD_WIDTH }}>
+              <FormControlLabel control={<Checkbox data-testid='credit-note-checkbox-id' checked={isCreditNote} onChange={toggleCreditNote} />} label='Avoir' />
+            </FormControl>
+          )}
           {!isCreditNote && (
             <FormControl sx={{ width: DEFAULT_TEXT_FIELD_WIDTH }}>
               <FormControlLabel

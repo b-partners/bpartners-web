@@ -49,8 +49,66 @@ describe(specTitle('Credit note creation'), () => {
     openCreditNoteForm();
 
     cy.get('form input[name="title"]').should('have.value', 'Nouvel avoir');
+    cy.get('[data-testid="credit-note-checkbox-id"] input').should('be.checked');
     cy.get('[data-testid="payment-regulation-checkbox-id"]').should('not.exist');
     cy.contains('Acompte').should('not.exist');
+  });
+
+  it('should not offer the credit note checkbox on a draft', () => {
+    cy.mount(<App />);
+    cy.get('[name="invoice"]').click();
+    cy.get('[data-testid="open-popover"]').click();
+    cy.get("[name='create-draft-invoice']").click();
+
+    cy.get('[data-testid="payment-regulation-checkbox-id"]');
+    cy.get('[data-testid="credit-note-checkbox-id"]').should('not.exist');
+  });
+
+  it('should turn a confirmed invoice into a credit note with the checkbox', () => {
+    cy.mount(<App />);
+    cy.get('[name="invoice"]').click();
+    cy.get('[data-testid="open-popover"]').click();
+    cy.get("[name='create-confirmed-invoice']").click();
+
+    cy.get('[data-testid="autocomplete-backend-for-customer"] input').type('lastName-0');
+    cy.contains('lastName-2 firstName-2').click();
+
+    cy.get('[data-testid="invoice-Produits-accordion"]').click();
+    cy.get('#invoice-product-selection-button-id').click();
+    cy.get('[data-testid="autocomplete-backend-for-invoice-product"] input').type('description');
+    cy.contains('description 0').click();
+    cy.contains('X 10,00 € (HT)');
+
+    cy.intercept('PUT', `/accounts/${accounts1[0].id}/invoices/*`, req => {
+      req.reply({ ...req.body, updatedAt: new Date() });
+    }).as('crupdate');
+
+    cy.get('[data-testid="credit-note-checkbox-id"] input').check();
+    cy.get('[data-testid="payment-regulation-checkbox-id"]').should('not.exist');
+    cy.contains('X -10,00 € (HT)');
+    cy.wait('@crupdate')
+      .its('request.body')
+      .should(body => {
+        expect(body.creditNote).to.eq(true);
+        expect(body.paymentType).to.eq(InvoicePaymentTypeEnum.CASH);
+      });
+
+    cy.get('[data-testid="credit-note-checkbox-id"] input').uncheck();
+    cy.contains('X 10,00 € (HT)');
+    cy.get('[data-testid="payment-regulation-checkbox-id"]');
+  });
+
+  it('should hide the credit note checkbox when paying in instalments', () => {
+    cy.mount(<App />);
+    cy.get('[name="invoice"]').click();
+    cy.get('[data-testid="open-popover"]').click();
+    cy.get("[name='create-confirmed-invoice']").click();
+
+    cy.get('[data-testid="credit-note-checkbox-id"]');
+    cy.get('[data-testid="payment-regulation-checkbox-id"]').click();
+    cy.get('[data-testid="credit-note-checkbox-id"]').should('not.exist');
+    cy.get('[data-testid="payment-regulation-checkbox-id"]').click();
+    cy.get('[data-testid="credit-note-checkbox-id"]');
   });
 
   it('should display amounts as negative and send positive prices with a CASH payment type', () => {
