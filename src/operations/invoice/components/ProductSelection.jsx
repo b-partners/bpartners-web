@@ -80,7 +80,7 @@ export const ProductSelection = ({ name, form }) => {
       {selectedProduct && selectedProduct.length > 0 && (
         <Box sx={INVOICE_EDITION.LONG_LIST}>
           {selectedProduct.map(product => (
-            <ProductItem key={product.id} product={product} handleProduct={handleProduct} />
+            <ProductItem key={product.id} product={product} handleProduct={handleProduct} creditNote={!!watch('creditNote')} />
           ))}
         </Box>
       )}

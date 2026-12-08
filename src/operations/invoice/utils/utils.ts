@@ -111,6 +111,10 @@ export const productValidationHandling = (product: Product[], name: string, setE
 
 export const getReceiptUrl = (id: string, fileType: FileType) => getFileUrl(id, fileType);
 
+export const toCreditNoteAmount = (amount: number, creditNote?: boolean): number => (creditNote ? -Math.abs(amount) : amount);
+
+export const CREDIT_NOTE = 'creditNote';
+
 export const totalPriceWithVatFromProductQuantity = (product: Product): number => product.quantity * product.unitPriceWithVat;
 export const totalPriceWithoutVatFromProductQuantity = (product: Product): number => product.quantity * product.unitPrice;
 export const totalVatFromProductQuantity = (product: Product): number => (product.quantity * product.unitPrice * product.vatPercent) / 100 / 100;
@@ -188,6 +192,16 @@ export const invoiceInitialValue: Invoice = {
   paymentType: InvoicePaymentTypeEnum.CASH,
   paymentRegulations: [],
   idAreaPicture: '',
+  creditNote: false,
+};
+
+export const creditNoteInitialValue: Invoice = {
+  ...invoiceInitialValue,
+  title: 'Nouvel avoir',
+  status: InvoiceStatus.CONFIRMED,
+  creditNote: true,
+  paymentType: InvoicePaymentTypeEnum.CASH,
+  paymentRegulations: [],
 };
 
 // viewScreen, if true display the list and the preview of the document else display the form and the pdf preview

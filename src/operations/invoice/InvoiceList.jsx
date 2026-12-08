@@ -21,7 +21,7 @@ import {
 } from './components';
 import FeedbackModal from './components/FeedbackModal';
 import InvoiceSumsCards from './components/InvoiceSumsCards';
-import { invoiceInitialValue, viewScreenState } from './utils/utils';
+import { creditNoteInitialValue, invoiceInitialValue, viewScreenState } from './utils/utils';
 
 const InvoiceList = props => {
   const { onStateChange, invoiceTypes, actions, emptyAction } = props;
@@ -36,8 +36,8 @@ const InvoiceList = props => {
     onStateChange({ selectedInvoice, viewScreen: viewScreenState.PREVIEW });
   };
 
-  const createInvoice = status => {
-    crupdateInvoice({ ...invoiceInitialValue, id: uuid(), status });
+  const createInvoice = (status, creditNote = false) => {
+    crupdateInvoice({ ...(creditNote ? creditNoteInitialValue : invoiceInitialValue), id: uuid(), status });
     setView('creation');
   };
 

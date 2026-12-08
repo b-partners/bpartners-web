@@ -6,7 +6,7 @@ import { Box, Button, SxProps } from '@mui/material';
 import { FC } from 'react';
 
 interface InvoiceCreationButtonProps {
-  createInvoice: (type: InvoiceStatus) => void;
+  createInvoice: (type: InvoiceStatus, creditNote?: boolean) => void;
 }
 
 const BUTTON_CONTAINER_STYLE = {
@@ -41,6 +41,9 @@ export const InvoiceCreationButton: FC<InvoiceCreationButtonProps> = ({ createIn
       </Button>
       <Button name='create-confirmed-invoice' onClick={() => createInvoice(InvoiceStatus.CONFIRMED)}>
         Créer une facture
+      </Button>
+      <Button name='create-credit-note' onClick={() => createInvoice(InvoiceStatus.CONFIRMED, true)}>
+        Créer un avoir
       </Button>
     </Box>
   </PopoverButton>
