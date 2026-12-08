@@ -3,7 +3,13 @@ import { Card, CardActions, CardContent, CardHeader, IconButton, styled, TextFie
 import { makeStyles } from '@mui/styles';
 import useGetAccountHolder from '../../../common/hooks/use-get-account-holder';
 import { prettyPrintMinors, stringCutter } from '../../../common/utils';
-import { ProductActionType, totalPriceWithoutVatFromProductQuantity, totalPriceWithVatFromProductQuantity, totalVatFromProductQuantity } from '../utils/utils';
+import {
+  ProductActionType,
+  toCreditNoteAmount,
+  totalPriceWithoutVatFromProductQuantity,
+  totalPriceWithVatFromProductQuantity,
+  totalVatFromProductQuantity,
+} from '../utils/utils';
 
 const useStyle = makeStyles(() => ({
   card: {
@@ -28,7 +34,7 @@ const CustomTooltip = styled(({ className, ...props }) => <Tooltip {...props} cl
   },
 }));
 
-export const ProductItem = ({ product, handleProduct }) => {
+export const ProductItem = ({ product, handleProduct, creditNote = false }) => {
   const handleChange = ({ target }) => {
     let localVarProd = { ...product, quantity: parseInt(target.value) };
     handleProduct(ProductActionType.UPDATE, { ...localVarProd });
@@ -49,7 +55,10 @@ export const ProductItem = ({ product, handleProduct }) => {
         }
         subheader={
           prettyPrintMinors(
-            companyInfo && companyInfo.isSubjectToVat ? totalPriceWithVatFromProductQuantity(product) : totalPriceWithoutVatFromProductQuantity(product)
+            toCreditNoteAmount(
+              companyInfo && companyInfo.isSubjectToVat ? totalPriceWithVatFromProductQuantity(product) : totalPriceWithoutVatFromProductQuantity(product),
+              creditNote
+            )
           ) + productPriceTTC
         }
         action={
@@ -60,7 +69,7 @@ export const ProductItem = ({ product, handleProduct }) => {
       />
       {companyInfo && companyInfo.isSubjectToVat && (
         <CardContent>
-          <Typography variant='p'>TVA : {prettyPrintMinors(totalVatFromProductQuantity(product))}</Typography>
+          <Typography variant='p'>TVA : {prettyPrintMinors(toCreditNoteAmount(totalVatFromProductQuantity(product), creditNote))}</Typography>
         </CardContent>
       )}
       <CardActions className={classes.cardActions}>
@@ -74,7 +83,7 @@ export const ProductItem = ({ product, handleProduct }) => {
           InputProps={{
             endAdornment: (
               <Typography sx={{ position: 'relative', top: 10, width: 200 }} variant='body2'>
-                X {prettyPrintMinors(product.unitPrice)} (HT)
+                X {prettyPrintMinors(toCreditNoteAmount(product.unitPrice, creditNote))} (HT)
               </Typography>
             ),
           }}

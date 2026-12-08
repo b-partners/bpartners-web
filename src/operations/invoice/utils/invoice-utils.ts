@@ -9,9 +9,20 @@ import {
 } from './payment-regulation-utils';
 import { DELAY_IN_PAYMENT_ALLOWED, DELAY_PENALTY_PERCENT, GLOBAL_DISCOUNT, PERCENT_VALUE, SENDING_DATE, VALIDITY_DATE } from './utils';
 
+const productsWithAbsolutePrices = (products: any[] | undefined | null) =>
+  (products || []).map(product => ({
+    ...product,
+    unitPrice: Math.abs(product.unitPrice),
+    ...(product.unitPriceWithVat !== undefined && product.unitPriceWithVat !== null && { unitPriceWithVat: Math.abs(product.unitPriceWithVat) }),
+  }));
+
 export const invoiceMapper = {
   toDomain: (_invoice: any): Invoice => {
     const invoice = { ..._invoice };
+    if (invoice.creditNote) {
+      invoice.products = productsWithAbsolutePrices(invoice.products);
+      invoice.paymentType = InvoicePaymentTypeEnum.CASH;
+    }
 
     const delayPenaltyPercent = !isBlankNumber(_invoice[DELAY_PENALTY_PERCENT]) ? toMajors(_invoice[DELAY_PENALTY_PERCENT]) : null;
 
@@ -34,6 +45,11 @@ export const invoiceMapper = {
       validityDate: formatDateTo8601(_invoice[VALIDITY_DATE], '23:59:59'),
       metadata: { ..._invoice.metadata, submittedAt: submittedAt.toISOString() },
     };
+
+    if (invoice.creditNote) {
+      invoice.products = productsWithAbsolutePrices(invoice.products);
+      invoice.paymentType = InvoicePaymentTypeEnum.CASH;
+    }
 
     if (_invoice[DELAY_IN_PAYMENT_ALLOWED] !== null) {
       invoice.delayInPaymentAllowed = parseInt(_invoice[DELAY_IN_PAYMENT_ALLOWED]);

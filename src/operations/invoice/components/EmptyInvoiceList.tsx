@@ -4,7 +4,7 @@ import { Box, Button, Typography } from '@mui/material';
 import { FC, ReactNode } from 'react';
 
 interface EmptyInvoiceListProps {
-  createInvoice: (status: InvoiceStatus) => void;
+  createInvoice: (status: InvoiceStatus, creditNote?: boolean) => void;
   actions?: ReactNode;
 }
 
@@ -25,6 +25,9 @@ export const EmptyInvoiceList: FC<EmptyInvoiceListProps> = ({ createInvoice, act
           </Button>
           <Button name='create-confirmed-invoice' sx={EMPTY_BUTTON_STYLE} onClick={() => createInvoice(InvoiceStatus.CONFIRMED)}>
             Créer une facture
+          </Button>
+          <Button name='create-credit-note' sx={EMPTY_BUTTON_STYLE} onClick={() => createInvoice(InvoiceStatus.CONFIRMED, true)}>
+            Créer un avoir
           </Button>
           {actions}
         </Box>

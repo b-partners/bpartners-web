@@ -40,6 +40,7 @@ import {
   productValidationHandling,
   retryOnError,
   titleValidator,
+  toCreditNoteAmount,
   totalPriceWithoutVatFromProducts,
   totalPriceWithVatFromProducts,
 } from './utils/utils';
@@ -51,7 +52,7 @@ const InvoiceForm = props => {
   const refresh = useRefresh();
   const paymentRegulationType = form.watch(PAYMENT_TYPE);
   const paymentRegulations = form.watch(PAYMENT_REGULATIONS);
-  const paymentRegulationsError = validatePaymentRegulation(paymentRegulationType, paymentRegulations);
+  const paymentRegulationsError = form.watch('creditNote') ? false : validatePaymentRegulation(paymentRegulationType, paymentRegulations);
   const { returnToListByStatus } = useInvoiceToolContext();
   const { value: isOpenCreateInDialogButton, toggleValue: toggle } = useToggle(true);
   const { annotation, isAnnotationEmpty } = useInvoiceAnnotation();
@@ -70,7 +71,7 @@ const InvoiceForm = props => {
   const validateInvoice = ifValid => {
     return form.handleSubmit(data => {
       productValidationHandling(data[PRODUCT_NAME], PRODUCT_NAME, form.setError, form.clearErrors);
-      const paymentRegulationError = validatePaymentRegulation(data[PAYMENT_TYPE], data[PAYMENT_REGULATIONS]);
+      const paymentRegulationError = data.creditNote ? false : validatePaymentRegulation(data[PAYMENT_TYPE], data[PAYMENT_REGULATIONS]);
       if (
         !paymentRegulationError &&
         !form.formState.errors[PRODUCT_NAME] &&
@@ -84,8 +85,12 @@ const InvoiceForm = props => {
     });
   };
 
-  const isPaymentTypeCash = form.watch(PAYMENT_TYPE) === InvoicePaymentTypeEnum.CASH;
+  const isCreditNote = !!form.watch('creditNote');
+  const isPaymentTypeCash = isCreditNote || form.watch(PAYMENT_TYPE) === InvoicePaymentTypeEnum.CASH;
   const togglePaymentType = () => {
+    if (isCreditNote) {
+      return;
+    }
     if (!isPaymentTypeCash) {
       form.setValue(PAYMENT_REGULATIONS, null);
     }
@@ -138,7 +143,8 @@ const InvoiceForm = props => {
   const { companyInfo } = useGetAccountHolder();
   const [openedAccordion, openAccordion] = useState(1);
   const isSubjectToVat = companyInfo && companyInfo.isSubjectToVat;
-  const totalPrice = isSubjectToVat ? totalPriceWithVatFromProducts(form.watch().products) : totalPriceWithoutVatFromProducts(form.watch().products);
+  const rawTotalPrice = isSubjectToVat ? totalPriceWithVatFromProducts(form.watch().products) : totalPriceWithoutVatFromProducts(form.watch().products);
+  const totalPrice = toCreditNoteAmount(rawTotalPrice, isCreditNote);
 
   const submitNewCustomer = async values => {
     // create the new customer
@@ -233,12 +239,14 @@ const InvoiceForm = props => {
             <ProductSelection name={PRODUCT_NAME} form={form} />
           </InvoiceAccordion>
 
-          <FormControl sx={{ width: DEFAULT_TEXT_FIELD_WIDTH }}>
-            <FormControlLabel
-              control={<Checkbox data-testid='payment-regulation-checkbox-id' checked={!isPaymentTypeCash} onChange={togglePaymentType} />}
-              label='Payer en plusieurs fois'
-            />
-          </FormControl>
+          {!isCreditNote && (
+            <FormControl sx={{ width: DEFAULT_TEXT_FIELD_WIDTH }}>
+              <FormControlLabel
+                control={<Checkbox data-testid='payment-regulation-checkbox-id' checked={!isPaymentTypeCash} onChange={togglePaymentType} />}
+                label='Payer en plusieurs fois'
+              />
+            </FormControl>
+          )}
           {!isPaymentTypeCash && (
             <InvoiceAccordion error={paymentRegulationsError} label='Acompte' index={3} isExpanded={openedAccordion} onExpand={openAccordion}>
               <PaymentRegulationsForm form={form} />
