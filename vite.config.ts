@@ -4,11 +4,20 @@ import { defineConfig, loadEnv } from 'vite';
 import istanbul from 'vite-plugin-istanbul';
 import viteTsconfigPaths from 'vite-tsconfig-paths';
 
+const DEFAULT_GEOSERVER_ORIGIN = 'http://35.181.83.111';
+
+// The only variables written into the browser bundle. Defining process.env as the unprefixed environment published every
+// variable of the build machine on the public site, Amplify's buildspec and the AWS access keys it holds included.
+const CLIENT_ENV_PREFIXES = ['REACT_APP_', 'RECAPTCHA_', 'LLM_'];
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const clientEnv = loadEnv(mode, process.cwd(), CLIENT_ENV_PREFIXES);
+  const geoserverOrigin = env.GEOSERVER_ORIGIN || DEFAULT_GEOSERVER_ORIGIN;
+
   return {
     define: {
-      'process.env': env,
+      'process.env': clientEnv,
     },
     plugins: [
       react(),

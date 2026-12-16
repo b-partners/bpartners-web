@@ -1,0 +1,16 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - aws sts get-caller-identity --query Arn --output text
+        - bash scripts/codeartifact-npmrc.sh .npmrc
+        - npm install --legacy-peer-deps
+    build:
+      commands:
+        - node -v
+        - npm run build
+  artifacts:
+    baseDirectory: build
+    files:
+      - '**/*'

@@ -1,0 +1,159 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CodeArtifact readers - roles that read the BPartners, HEI and imagery npm repositories without access keys
+
+Parameters:
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Description: false when the account already has the token.actions.githubusercontent.com provider
+  GithubOrg:
+    Type: String
+    Default: b-partners
+    Description: GitHub organization whose workflows may assume the github-actions role
+  CypressVideosBucket:
+    Type: String
+    Default: ''
+    Description: bucket the monitoring workflows upload Cypress videos to, empty when the account has none
+
+Conditions:
+  ShouldCreateOidcProvider: !Equals [!Ref CreateOidcProvider, 'true']
+  HasCypressVideosBucket: !Not [!Equals [!Ref CypressVideosBucket, '']]
+
+Resources:
+  GithubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  CodeArtifactReadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: CodeArtifactRead
+      Path: /codeartifact-readers/
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: GetToken
+            Effect: Allow
+            Action: codeartifact:GetAuthorizationToken
+            Resource:
+              - arn:aws:codeartifact:eu-west-3:688605879718:domain/npm-bpartners-app
+              - arn:aws:codeartifact:eu-west-3:088312068315:domain/npm-hei-school
+              - arn:aws:codeartifact:eu-west-3:205205101409:domain/npm-bpartners-imagery-app
+          - Sid: ReadPackages
+            Effect: Allow
+            Action:
+              - codeartifact:ReadFromRepository
+              - codeartifact:GetRepositoryEndpoint
+            Resource:
+              - arn:aws:codeartifact:eu-west-3:688605879718:repository/npm-bpartners-app/bpartners-store
+              - arn:aws:codeartifact:eu-west-3:088312068315:repository/npm-hei-school/hei-store
+              - arn:aws:codeartifact:eu-west-3:205205101409:repository/npm-bpartners-imagery-app/annotator-imagery-store
+          - Sid: BearerToken
+            Effect: Allow
+            Action: sts:GetServiceBearerToken
+            Resource: '*'
+            Condition:
+              StringEquals:
+                sts:AWSServiceName: codeartifact.amazonaws.com
+      Roles:
+        - !Ref AmplifyBuildRole
+        - !Ref GithubActionsRole
+        - !Ref DeveloperRole
+
+  AmplifyBuildRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: amplify-build
+      Path: /codeartifact-readers/
+      Description: Assumed by the Amplify builds of this account to install from CodeArtifact
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: amplify.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  GithubActionsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: github-actions
+      Path: /codeartifact-readers/
+      Description: Assumed by the GitHub Actions workflows of the organization through OIDC
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - ShouldCreateOidcProvider
+                - !Ref GithubOidcProvider
+                - !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub repo:${GithubOrg}/*
+      Policies: !If
+        - HasCypressVideosBucket
+        - - PolicyName: cypress-videos-upload
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: s3:PutObject
+                  Resource: !Sub arn:aws:s3:::${CypressVideosBucket}/*
+        - !Ref AWS::NoValue
+
+  DeveloperRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: developer
+      Path: /codeartifact-readers/
+      Description: Assumed with MFA by the members of the codeartifact-developers group
+      MaxSessionDuration: 43200
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::${AWS::AccountId}:root
+            Action: sts:AssumeRole
+            Condition:
+              Bool:
+                aws:MultiFactorAuthPresent: 'true'
+
+  DevelopersGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: codeartifact-developers
+      Path: /codeartifact-readers/
+      Policies:
+        - PolicyName: assume-developer
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !GetAtt DeveloperRole.Arn
+
+Outputs:
+  AmplifyBuildRoleArn:
+    Value: !GetAtt AmplifyBuildRole.Arn
+  GithubActionsRoleArn:
+    Value: !GetAtt GithubActionsRole.Arn
+  DeveloperRoleArn:
+    Value: !GetAtt DeveloperRole.Arn
+  DevelopersGroupName:
+    Value: !Ref DevelopersGroup
