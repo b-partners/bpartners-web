@@ -44,3 +44,5 @@ amplifytools.xcconfig
 
 tsconfig.tsbuildinfo
 .mock
+# npm credentials (CodeArtifact tokens written by scripts/codeartifact-npmrc.sh)
+.npmrc
