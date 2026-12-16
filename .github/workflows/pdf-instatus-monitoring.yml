@@ -21,6 +21,9 @@ env:
 jobs:
   monitor-pdf-generation:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,26 +39,13 @@ jobs:
           path: ~/.cache/Cypress
           key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: cypress-${{ runner.os }}-
-      - name: install-aws-cli
-        uses: unfor19/install-aws-cli-action@v1
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          version: 2
-          verbose: false
-          arch: amd64
-          rootdir: ''
-          workdir: ''
-      - name: Connect to Bpartners Imagery AWS CodeArtifact
-        run: |
-          sh ./initAWS.sh imagery ${{ secrets.BPARTNERS_IMAGERY_AWS_ACCESS_KEY_ID }} ${{ secrets.BPARTNERS_IMAGERY_AWS_SECRET_ACCESS_KEY }} eu-west-3
-          sh ./initNpmrc.sh imagery annotator-imagery-store npm-bpartners-imagery-app 205205101409
-      - name: Connect to HEI AWS CodeArtifact
-        run: |
-          sh ./initAWS.sh hei ${{ secrets.HEI_AWS_ACCESS_KEY_ID }} ${{ secrets.HEI_AWS_SECRET_ACCESS_KEY }} ${{ secrets.HEI_AWS_REGION }}
-          sh ./initNpmrc.sh hei hei-store npm-hei-school 088312068315
-      - name: Connect to BPartners AWS CodeArtifact
-        run: |
-          sh ./initAWS.sh bpartners ${{ secrets.BPARTNERS_AWS_ACCESS_KEY_ID }} ${{ secrets.BPARTNERS_AWS_SECRET_ACCESS_KEY }} ${{ secrets.BPARTNERS_AWS_REGION }}
-          sh ./initNpmrc.sh bpartners bpartners-store npm-bpartners-app 688605879718
+          role-to-assume: arn:aws:iam::688605879718:role/codeartifact-readers/github-actions
+          aws-region: eu-west-3
+      - name: Connect to CodeArtifact
+        run: bash scripts/codeartifact-npmrc.sh ~/.npmrc
       - run: npm install --legacy-peer-deps
       - run: |
           echo REACT_APP_AWS_REGION=${{ env.AWS_REGION }} > .env
@@ -124,7 +114,3 @@ jobs:
         if: ${{ always() && (steps.pdf-1.outcome == 'failure' || steps.pdf-2.outcome == 'failure' || steps.pdf-3.outcome == 'failure') }}
         run: |
           aws s3 cp cypress/videos/ s3://${{ secrets.CYPRESS_S3_BUCKET }}/cypress-pdf-videos/$(date +%Y-%m-%d_%H-%M-%S)/ --recursive
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.BPARTNERS_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.BPARTNERS_AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ secrets.BPARTNERS_AWS_REGION }}

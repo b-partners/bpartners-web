@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CodeArtifactReaders",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": ["arn:aws:iam::688605879718:root", "arn:aws:iam::088312068315:root", "arn:aws:iam::205205101409:root"]
+      },
+      "Action": ["codeartifact:ReadFromRepository", "codeartifact:GetRepositoryEndpoint"],
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/codeartifact-readers/*"
+        }
+      }
+    }
+  ]
+}
